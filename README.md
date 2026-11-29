@@ -6,6 +6,7 @@ Okey 101 için Android skor tabelası. Bireysel (4 oyuncu) ve eşli (2 takım) m
 - Hazır puanlar: ceza +101, bitiş −101, okeyle bitiş −202
 - Geri al, el silme, oyun cihazda saklanır
 - En düşük toplam kazanır
+- Biten oyunlar geçmişe kaydedilir; oyuncu başına galibiyet ve ortalama puan
 
 ## İndir
 [Releases](../../releases) sayfasından `okey-skor.apk`.

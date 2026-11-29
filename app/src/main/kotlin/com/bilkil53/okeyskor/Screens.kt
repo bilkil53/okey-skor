@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -160,7 +161,7 @@ private fun ModeCard(m: Mode, selected: Boolean, modifier: Modifier, onClick: ()
 }
 
 @Composable
-fun Setup(onStart: (Game) -> Unit, onSettings: () -> Unit) {
+fun Setup(onStart: (Game) -> Unit, onSettings: () -> Unit, onHistory: () -> Unit) {
     var mode by rememberSaveable { mutableStateOf(Mode.INDIVIDUAL) }
     var names by rememberSaveable { mutableStateOf(List(4) { "" }) }
     var players by rememberSaveable { mutableStateOf(List(4) { "" }) }
@@ -172,7 +173,7 @@ fun Setup(onStart: (Game) -> Unit, onSettings: () -> Unit) {
             append("Okey ")
             withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) { append("101") }
         }
-        TopBar(title, "Skor tabelası", onSettings)
+        TopBar(title, "Skor tabelası", onSettings) { IconBox(OkeyIcons.Stats, "Geçmiş ve istatistik", onClick = onHistory) }
         Row(Modifier.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Mode.entries.forEach { m -> ModeCard(m, m == mode, Modifier.weight(1f)) { mode = m } }
         }
@@ -278,7 +279,7 @@ private fun QuickChip(label: String, color: Color, onClick: () -> Unit) {
 }
 
 @Composable
-fun Board(game: Game, onChange: (Game) -> Unit, onNew: () -> Unit, onSettings: () -> Unit) {
+fun Board(game: Game, onChange: (Game) -> Unit, onFinish: () -> Unit, onSettings: () -> Unit, onHistory: () -> Unit) {
     val n = game.names.size
     val context = LocalContext.current
     var fields by rememberSaveable(game.rounds.size, n) { mutableStateOf(List(n) { "" }) }
@@ -307,7 +308,10 @@ fun Board(game: Game, onChange: (Game) -> Unit, onNew: () -> Unit, onSettings: (
             AnnotatedString("Okey 101 · ${game.mode.label}"),
             if (game.rounds.isEmpty()) "Henüz el yok" else "${game.rounds.size} el oynandı",
             onSettings,
-        ) { IconBox(OkeyIcons.Share, "Paylaş", enabled = game.rounds.isNotEmpty(), onClick = share) }
+        ) {
+            IconBox(OkeyIcons.Share, "Paylaş", enabled = game.rounds.isNotEmpty(), onClick = share)
+            IconBox(OkeyIcons.Stats, "Geçmiş ve istatistik", onClick = onHistory)
+        }
         Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
             Spacer(Modifier.width(LabelW))
             game.names.forEachIndexed { i, name ->
@@ -432,7 +436,7 @@ fun Board(game: Game, onChange: (Game) -> Unit, onNew: () -> Unit, onSettings: (
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showFinish = false; confirmNew = true }) { Text("Yeni oyun") }
+                TextButton(onClick = { showFinish = false; confirmNew = true }) { Text("Kaydet, yeni oyun") }
             },
             dismissButton = { TextButton(onClick = { showFinish = false }) { Text("Kapat") } },
         )
@@ -440,8 +444,8 @@ fun Board(game: Game, onChange: (Game) -> Unit, onNew: () -> Unit, onSettings: (
     if (confirmNew) {
         AlertDialog(
             onDismissRequest = { confirmNew = false },
-            title = { Text("Oyun silinip yeni oyun başlasın mı?") },
-            confirmButton = { TextButton(onClick = { confirmNew = false; onNew() }) { Text("Evet") } },
+            title = { Text("Oyun geçmişe kaydedilip yeni oyun başlasın mı?") },
+            confirmButton = { TextButton(onClick = { confirmNew = false; onFinish() }) { Text("Evet") } },
             dismissButton = { TextButton(onClick = { confirmNew = false }) { Text("Hayır") } },
         )
     }
@@ -584,4 +588,107 @@ private fun UpdateDialog(r: Release, onClose: () -> Unit) {
         },
         dismissButton = { TextButton(enabled = !busy, onClick = onClose) { Text("Sonra") } },
     )
+}
+
+private fun fmtAvg(v: Double): String = String.format(java.util.Locale.ROOT, "%.1f", v)
+
+private fun fmtDate(ms: Long): String =
+    java.text.SimpleDateFormat("d MMM yyyy HH:mm", java.util.Locale.forLanguageTag("tr")).format(java.util.Date(ms))
+
+@Composable
+fun HistoryScreen(history: List<FinishedGame>, onDelete: (Long) -> Unit, onBack: () -> Unit) {
+    val fg = MaterialTheme.colorScheme.onBackground
+    val onCard = MaterialTheme.colorScheme.onSurface
+    val muted = onCard.copy(alpha = 0.7f)
+    val stats = remember(history) { History.stats(history) }
+    val newestFirst = remember(history) { history.asReversed() }
+    var deleteAt by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    LazyColumn(
+        Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBox(OkeyIcons.Back, "Geri", onClick = onBack)
+                Spacer(Modifier.width(12.dp))
+                Text("Geçmiş ve istatistik", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = fg)
+            }
+        }
+        if (history.isEmpty()) {
+            item {
+                Text(
+                    "Henüz kayıtlı oyun yok. Bir oyunu \"Bitir\" ile bitirip kaydedince burada görünür.",
+                    color = fg,
+                )
+            }
+        } else {
+            item {
+                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("İstatistik · ${history.size} oyun", fontSize = 12.sp, color = muted)
+                        Row {
+                            Text("İsim", Modifier.weight(2f), fontSize = 12.sp, color = muted)
+                            Text("Oyun", Modifier.weight(1f), textAlign = TextAlign.End, fontSize = 12.sp, color = muted)
+                            Text("Galibiyet", Modifier.weight(1.4f), textAlign = TextAlign.End, fontSize = 12.sp, color = muted)
+                            Text("Ort. puan", Modifier.weight(1.4f), textAlign = TextAlign.End, fontSize = 12.sp, color = muted)
+                        }
+                        stats.forEach { st ->
+                            Row {
+                                Text(st.name, Modifier.weight(2f), color = onCard, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${st.played}", Modifier.weight(1f), textAlign = TextAlign.End, color = onCard)
+                                Text("${st.wins}", Modifier.weight(1.4f), textAlign = TextAlign.End, color = onCard)
+                                Text(fmtAvg(st.avgTotal), Modifier.weight(1.4f), textAlign = TextAlign.End, color = onCard)
+                            }
+                        }
+                        Text("Ort. puan: oyun sonu toplamın ortalaması (düşük iyi).", fontSize = 11.sp, color = muted)
+                    }
+                }
+            }
+            item { Text("Oyunlar", fontWeight = FontWeight.Bold, color = fg) }
+            items(newestFirst, key = { it.endedAt }) { f ->
+                val g = f.game
+                val totals = g.totals()
+                val leaders = g.leaders()
+                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
+                    Column(Modifier.padding(start = 14.dp, top = 10.dp, bottom = 10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "${fmtDate(f.endedAt)} · ${g.mode.label} · ${g.rounds.size} el",
+                                Modifier.weight(1f),
+                                fontSize = 12.sp,
+                                color = muted,
+                            )
+                            TextButton(onClick = { deleteAt = f.endedAt }) { Text("✕", color = muted) }
+                        }
+                        g.names.forEachIndexed { i, n ->
+                            Row(Modifier.padding(end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                ColorDot(Palette.Players[i])
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    n + g.playersOf(i)?.let { " ($it)" }.orEmpty() + if (i in leaders) " 👑" else "",
+                                    Modifier.weight(1f),
+                                    color = onCard,
+                                    fontWeight = if (i in leaders) FontWeight.Bold else FontWeight.Normal,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text("${totals[i]}", color = onCard, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    deleteAt?.let { t ->
+        AlertDialog(
+            onDismissRequest = { deleteAt = null },
+            title = { Text("Bu oyun geçmişten silinsin mi?") },
+            confirmButton = { TextButton(onClick = { onDelete(t); deleteAt = null }) { Text("Sil") } },
+            dismissButton = { TextButton(onClick = { deleteAt = null }) { Text("Vazgeç") } },
+        )
+    }
 }

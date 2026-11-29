@@ -31,6 +31,7 @@ object OkeyIcons {
     )
     val Share = stroke("share", "M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7", "M12 3v12", "M7 8l5-5 5 5")
     val Back = stroke("back", "M15 5l-7 7 7 7")
+    val Stats = stroke("stats", "M4 20h16", "M7 16v-5", "M12 16V6", "M17 16v-8")
 
     val Crown: ImageVector = ImageVector.Builder("crown", 16.dp, 12.dp, 16f, 12f)
         .addPath(pathData = addPathNodes("M1 3l3.5 3L8 1l3.5 5L15 3l-1.5 8h-11z"), fill = SolidColor(Color.Black))

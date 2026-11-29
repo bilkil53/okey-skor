@@ -37,6 +37,14 @@ private fun save(c: Context, g: Game?) {
     e.apply()
 }
 
+private const val HISTORY = "history"
+
+private fun loadHistory(c: Context): List<FinishedGame> = History.decode(prefs(c).getString(HISTORY, null))
+
+private fun saveHistory(c: Context, list: List<FinishedGame>) {
+    prefs(c).edit().putString(HISTORY, History.encode(list)).apply()
+}
+
 private fun loadTheme(c: Context): ThemeMode =
     try {
         ThemeMode.valueOf(prefs(c).getString("theme", null) ?: ThemeMode.TABLE.name)
@@ -53,6 +61,12 @@ class MainActivity : ComponentActivity() {
             var themeMode by remember { mutableStateOf(loadTheme(ctx)) }
             var keepOn by remember { mutableStateOf(prefs(ctx).getBoolean("keepOn", false)) }
             var showSettings by rememberSaveable { mutableStateOf(false) }
+            var showHistory by rememberSaveable { mutableStateOf(false) }
+            var history by remember { mutableStateOf(loadHistory(ctx)) }
+            val updateHistory = { list: List<FinishedGame> ->
+                history = list
+                saveHistory(ctx, list)
+            }
             val dark = isDarkTheme(themeMode)
 
             DisposableEffect(dark) {
@@ -66,7 +80,10 @@ class MainActivity : ComponentActivity() {
                 view.keepScreenOn = keepOn
                 onDispose { view.keepScreenOn = false }
             }
-            BackHandler(enabled = showSettings) { showSettings = false }
+            BackHandler(enabled = showSettings || showHistory) {
+                showSettings = false
+                showHistory = false
+            }
 
             OkeyTheme(themeMode) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -97,14 +114,28 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onBack = { showSettings = false },
                             )
+                        } else if (showHistory) {
+                            HistoryScreen(
+                                history = history,
+                                onDelete = { updateHistory(History.remove(history, it)) },
+                                onBack = { showHistory = false },
+                            )
                         } else if (g == null) {
-                            Setup(onStart = { update(it) }, onSettings = { showSettings = true })
+                            Setup(
+                                onStart = { update(it) },
+                                onSettings = { showSettings = true },
+                                onHistory = { showHistory = true },
+                            )
                         } else {
                             Board(
                                 g,
                                 onChange = { update(it) },
-                                onNew = { update(null) },
+                                onFinish = {
+                                    updateHistory(History.add(history, g, System.currentTimeMillis()))
+                                    update(null)
+                                },
                                 onSettings = { showSettings = true },
+                                onHistory = { showHistory = true },
                             )
                         }
                     }
