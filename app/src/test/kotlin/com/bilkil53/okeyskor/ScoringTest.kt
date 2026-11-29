@@ -68,4 +68,19 @@ class ScoringTest {
         assertEquals("Okey 101 (Eşli) - 2 el\nTakım 1: -40\nTakım 2: 62\nÖnde: Takım 1", shareText(g))
         assertEquals("Okey 101 (Eşli) - 0 el\nTakım 1: 0\nTakım 2: 0", shareText(pairs()))
     }
+
+    @Test fun cleanPlayersRules() {
+        assertTrue(cleanPlayers(Mode.PAIRS, listOf("", " ", "", "")).isEmpty())
+        assertTrue(cleanPlayers(Mode.INDIVIDUAL, listOf("Ali", "Veli", "Can", "Deniz")).isEmpty())
+        assertEquals(
+            listOf(listOf("Ali", "Oyuncu 2"), listOf("Oyuncu 3", "D E")),
+            cleanPlayers(Mode.PAIRS, listOf(" Ali ", "", "", "D\tE")),
+        )
+    }
+
+    @Test fun shareTextWithPlayers() {
+        val g = Game(Mode.PAIRS, listOf("Biz", "Onlar"), players = listOf(listOf("Ali", "Veli"), listOf("Can", "Deniz")))
+            .addRound(Round(listOf(-101, 60)))
+        assertEquals("Okey 101 (Eşli) - 1 el\nBiz (Ali & Veli): -101\nOnlar (Can & Deniz): 60\nÖnde: Biz", shareText(g))
+    }
 }

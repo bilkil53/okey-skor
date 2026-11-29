@@ -102,6 +102,7 @@ private fun ModeCard(m: Mode, selected: Boolean, modifier: Modifier, onClick: ()
 fun Setup(onStart: (Game) -> Unit, onSettings: () -> Unit) {
     var mode by rememberSaveable { mutableStateOf(Mode.INDIVIDUAL) }
     var names by rememberSaveable { mutableStateOf(List(4) { "" }) }
+    var players by rememberSaveable { mutableStateOf(List(4) { "" }) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -122,9 +123,26 @@ fun Setup(onStart: (Game) -> Unit, onSettings: () -> Unit) {
                     modifier = Modifier.weight(1f),
                 )
             }
+            if (mode == Mode.PAIRS) {
+                Row(
+                    Modifier.padding(start = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    for (j in 0 until 2) {
+                        val k = i * 2 + j
+                        OutlinedTextField(
+                            value = players[k],
+                            onValueChange = { v -> players = players.toMutableList().also { l -> l[k] = v.take(20) } },
+                            label = { Text("Oyuncu ${k + 1}") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
         }
         Button(
-            onClick = { onStart(Game(mode, cleanNames(mode, names))) },
+            onClick = { onStart(Game(mode, cleanNames(mode, names), players = cleanPlayers(mode, players))) },
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(14.dp),
         ) { Text("Başla", fontSize = 18.sp, fontWeight = FontWeight.Bold) }
@@ -132,7 +150,7 @@ fun Setup(onStart: (Game) -> Unit, onSettings: () -> Unit) {
 }
 
 @Composable
-private fun ScoreTile(name: String, total: Int, color: Color, leader: Boolean, modifier: Modifier) {
+private fun ScoreTile(name: String, players: String?, total: Int, color: Color, leader: Boolean, modifier: Modifier) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
@@ -143,6 +161,9 @@ private fun ScoreTile(name: String, total: Int, color: Color, leader: Boolean, m
             Box(Modifier.fillMaxWidth().height(6.dp).background(color))
             Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(name, color = Palette.Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (players != null) {
+                    Text(players, color = Palette.Ink.copy(alpha = 0.75f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 Text(total.toString(), color = Palette.Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                 Text(if (leader) "👑" else " ", fontSize = 12.sp)
             }
@@ -195,7 +216,7 @@ fun Board(game: Game, onChange: (Game) -> Unit, onNew: () -> Unit, onSettings: (
         Row(Modifier.fillMaxWidth()) {
             Spacer(Modifier.width(LabelW))
             game.names.forEachIndexed { i, name ->
-                ScoreTile(name, totals[i], Palette.Players[i], i in leaders, Modifier.weight(1f).padding(horizontal = 3.dp))
+                ScoreTile(name, game.playersOf(i), totals[i], Palette.Players[i], i in leaders, Modifier.weight(1f).padding(horizontal = 3.dp))
             }
             Spacer(Modifier.width(DelW))
         }
@@ -301,7 +322,14 @@ fun Board(game: Game, onChange: (Game) -> Unit, onNew: () -> Unit, onSettings: (
         AlertDialog(
             onDismissRequest = { showFinish = false },
             title = { Text("Kazanan: " + leaders.joinToString(", ") { game.names[it] }) },
-            text = { Column { game.names.forEachIndexed { i, name -> Text("$name: ${totals[i]}") } } },
+            text = {
+                Column {
+                    game.names.forEachIndexed { i, name ->
+                        val p = game.playersOf(i)?.let { " ($it)" }.orEmpty()
+                        Text("$name$p: ${totals[i]}")
+                    }
+                }
+            },
             confirmButton = {
                 TextButton(onClick = { showFinish = false; confirmNew = true }) { Text("Yeni oyun") }
             },
