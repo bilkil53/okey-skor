@@ -268,13 +268,20 @@ private fun QuickButton(label: String, onClick: () -> Unit) {
 private fun UpdateHost() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var found by remember { mutableStateOf<Release?>(null) }
+    var foundVersion by rememberSaveable { mutableStateOf<String?>(null) }
+    var foundUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    val found = if (foundVersion != null && foundUrl != null) Release(foundVersion!!, foundUrl!!) else null
+    val clear = { foundVersion = null; foundUrl = null }
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { found = Updater.checkIfDue(ctx) }
+    LaunchedEffect(Unit) {
+        if (foundVersion == null) {
+            Updater.checkIfDue(ctx)?.let { foundVersion = it.version; foundUrl = it.url }
+        }
+    }
     found?.let { r ->
         AlertDialog(
-            onDismissRequest = { if (!busy) found = null },
+            onDismissRequest = { if (!busy) clear() },
             title = { Text("Yeni sürüm: ${r.version}") },
             text = { Text(msg ?: if (busy) "İndiriliyor..." else "Güncellemek ister misin?") },
             confirmButton = {
@@ -283,14 +290,20 @@ private fun UpdateHost() {
                     onClick = {
                         scope.launch {
                             busy = true
-                            msg = Updater.downloadAndInstall(ctx, r)
-                            busy = false
-                            if (msg == null) found = null
+                            msg = null
+                            try {
+                                msg = Updater.downloadAndInstall(ctx, r)
+                                if (msg == null) clear()
+                            } catch (e: Exception) {
+                                msg = "Güncelleme başarısız."
+                            } finally {
+                                busy = false
+                            }
                         }
                     },
                 ) { Text("Güncelle") }
             },
-            dismissButton = { TextButton(enabled = !busy, onClick = { found = null }) { Text("Sonra") } },
+            dismissButton = { TextButton(enabled = !busy, onClick = { clear() }) { Text("Sonra") } },
         )
     }
 }

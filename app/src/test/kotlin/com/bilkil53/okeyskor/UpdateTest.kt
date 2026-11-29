@@ -42,4 +42,14 @@ class UpdateTest {
         assertFalse(isNewer("1.0.0", ""))
         assertFalse(isNewer("1.0.-1", "1.0.0"))
     }
+
+    @Test fun rejectsPathTricks() {
+        assertNull(parseRelease(good.replace("/v1.2.0/okey-skor.apk", "/../../x/y/okey-skor.apk")))
+        assertNull(parseRelease(good.replace("/download/v1.2.0/okey-skor.apk", "/download/a/b/okey-skor.apk")))
+    }
+
+    @Test fun suffixedVersionsFailClosed() {
+        assertFalse(isNewer("1.2.0-beta", "1.3.0"))
+        assertFalse(isNewer("1.2.0", "1.3.0-beta"))
+    }
 }

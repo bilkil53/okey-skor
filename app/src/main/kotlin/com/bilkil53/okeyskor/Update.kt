@@ -12,9 +12,10 @@ object UpdateRules {
 fun parseRelease(json: String?): Release? {
     if (json.isNullOrBlank()) return null
     val tag = Regex("\"tag_name\"\\s*:\\s*\"([^\"]+)\"").find(json)?.groupValues?.get(1) ?: return null
-    val url = Regex("\"browser_download_url\"\\s*:\\s*\"([^\"]+/okey-skor\\.apk)\"")
-        .find(json)?.groupValues?.get(1) ?: return null
-    if (!url.startsWith(UpdateRules.ASSET_PREFIX)) return null
+    val url = Regex("\"browser_download_url\"\\s*:\\s*\"([^\"]+)\"").findAll(json)
+        .map { it.groupValues[1] }
+        .firstOrNull { Regex("^" + Regex.escape(UpdateRules.ASSET_PREFIX) + "[^/]+/okey-skor\\.apk$").matches(it) }
+        ?: return null
     return Release(tag.removePrefix("v"), url)
 }
 
