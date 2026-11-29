@@ -62,4 +62,10 @@ class ScoringTest {
         assertEquals(listOf("A B", "Takım 2"), cleanNames(Mode.PAIRS, listOf("A\tB", "  ")))
         assertEquals(20, cleanNames(Mode.PAIRS, listOf("x".repeat(50), "y"))[0].length)
     }
+
+    @Test fun shareTextFormat() {
+        val g = pairs().addRound(Round(listOf(-101, 60))).addRound(Round(listOf(61, 2)))
+        assertEquals("Okey 101 (Eşli) - 2 el\nTakım 1: -40\nTakım 2: 62\nÖnde: Takım 1", shareText(g))
+        assertEquals("Okey 101 (Eşli) - 0 el\nTakım 1: 0\nTakım 2: 0", shareText(pairs()))
+    }
 }

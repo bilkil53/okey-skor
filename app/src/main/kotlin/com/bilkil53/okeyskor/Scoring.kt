@@ -66,3 +66,13 @@ fun cleanNames(mode: Mode, raw: List<String>): List<String> {
         s.ifEmpty { d[i] }
     }
 }
+
+/** Paylaşım metni: mod, el sayısı, toplamlar, önde olan. */
+fun shareText(g: Game): String {
+    val t = g.totals()
+    val lines = mutableListOf("Okey 101 (${g.mode.label}) - ${g.rounds.size} el")
+    g.names.forEachIndexed { i, n -> lines += "$n: ${t[i]}" }
+    val lead = g.leaders()
+    if (lead.isNotEmpty()) lines += "Önde: " + lead.joinToString(", ") { g.names[it] }
+    return lines.joinToString("\n")
+}

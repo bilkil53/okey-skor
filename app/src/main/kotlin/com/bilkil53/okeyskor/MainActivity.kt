@@ -1,6 +1,7 @@
 package com.bilkil53.okeyskor
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -121,6 +122,7 @@ private fun Board(game: Game, onChange: (Game) -> Unit, onNew: () -> Unit) {
     LaunchedEffect(game.rounds.size) {
         if (game.rounds.isNotEmpty()) listState.animateScrollToItem(game.rounds.size - 1)
     }
+    val context = androidx.compose.ui.platform.LocalContext.current
     var showFinish by remember { mutableStateOf(false) }
     var confirmNew by remember { mutableStateOf(false) }
     var deleteIndex by remember { mutableStateOf<Int?>(null) }
@@ -192,6 +194,15 @@ private fun Board(game: Game, onChange: (Game) -> Unit, onNew: () -> Unit) {
                         enabled = game.rounds.isNotEmpty(),
                         onClick = { showFinish = true },
                     ) { Text("Bitir") }
+                    OutlinedButton(
+                        enabled = game.rounds.isNotEmpty(),
+                        onClick = {
+                            val send = Intent(Intent.ACTION_SEND)
+                                .setType("text/plain")
+                                .putExtra(Intent.EXTRA_TEXT, shareText(game))
+                            context.startActivity(Intent.createChooser(send, "Paylaş"))
+                        },
+                    ) { Text("Paylaş") }
                 }
             }
         }
