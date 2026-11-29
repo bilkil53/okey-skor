@@ -99,3 +99,9 @@ fun shareText(g: Game): String {
     if (lead.isNotEmpty()) lines += "Önde: " + lead.joinToString(", ") { g.names[it] }
     return lines.joinToString("\n")
 }
+
+/** Alandaki sayıya [delta] ekler (boş ya da hatalı alan 0 sayılır), sınırda keser. */
+fun stepScore(text: String, delta: Int): String {
+    val v = (parseScore(text) ?: 0) + delta
+    return v.coerceIn(-Pts.MAX_ABS, Pts.MAX_ABS).toString()
+}
