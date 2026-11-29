@@ -14,4 +14,10 @@ Okey 101 için Android skor tabelası. Bireysel (4 oyuncu) ve eşli (2 takım) m
 Sızıntı taraması → lint → birim testleri → imza kontrolü → imzalı APK (R8) → imza doğrulama → Release.
 
 Gerekli repo secret'ları: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
-Yayın: `git tag v1.0.0 && git push origin v1.0.0`
+`main`'e her push derlenir ve imzalı APK, Actions çalışmasına artifact olarak eklenir; Release açılmaz.
+
+Yayın yalnızca `v` ile başlayan bir etiket itilince açılır. Etiket `vX.Y.Z` biçiminde olmalı ve son yayından büyük olmalı (uygulama içi güncelleme bu numarayı karşılaştırır):
+
+```
+git tag v1.4.0 && git push origin v1.4.0
+```

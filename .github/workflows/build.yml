@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths-ignore: ['README.md']
+    tags: ['v*']
   pull_request:
 
 concurrency:
@@ -23,10 +24,14 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Sürüm numarası (version.txt + sıra no)
+      - name: Sürüm numarası (etiket varsa etiketten, yoksa version.txt + sıra no)
         id: ver
         run: |
-          V="$(tr -d '[:space:]' < version.txt).${GITHUB_RUN_NUMBER}"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            V="${GITHUB_REF_NAME#v}"
+          else
+            V="$(tr -d '[:space:]' < version.txt).${GITHUB_RUN_NUMBER}"
+          fi
           if ! [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::Sürüm biçimi hatalı: $V"; exit 1; fi
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "VERSION_NAME=$V" >> "$GITHUB_ENV"
@@ -93,7 +98,7 @@ jobs:
 
   release:
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -101,10 +106,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: okey-skor-apk
-      - name: 7 - GitHub Release (etiketi ve release'i CI açar)
+      - name: 7 - GitHub Release (yalnızca v* etiketi itilince)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: v${{ needs.build.outputs.version }}
+          TAG: ${{ github.ref_name }}
         run: |
           gh release create "$TAG" okey-skor.apk --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --title "Okey Skor $TAG" --generate-notes --latest
+            --verify-tag --title "Okey Skor $TAG" --generate-notes --latest
