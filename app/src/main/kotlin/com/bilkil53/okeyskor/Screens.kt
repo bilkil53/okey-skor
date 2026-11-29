@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -46,13 +48,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -60,38 +72,87 @@ import kotlinx.coroutines.launch
 private val LabelW = 36.dp
 private val DelW = 40.dp
 
+/** Okey taşı gibi alttan kalın gölge. Kırpmadan (clip) önce uygulanmalı. */
+private fun Modifier.tileShadow(color: Color = Palette.TileShadow, radius: Dp = 14.dp, depth: Dp = 4.dp) =
+    drawBehind {
+        drawRoundRect(color, topLeft = Offset(0f, depth.toPx()), size = size, cornerRadius = CornerRadius(radius.toPx()))
+    }
+
 @Composable
-private fun TopBar(title: String, onSettings: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            title,
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        TextButton(onClick = onSettings) { Text("⚙ Ayarlar", color = MaterialTheme.colorScheme.onBackground) }
+private fun IconBox(icon: ImageVector, desc: String, enabled: Boolean = true, onClick: () -> Unit) {
+    val fg = MaterialTheme.colorScheme.onBackground
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.size(44.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = fg.copy(alpha = 0.06f),
+        border = BorderStroke(1.dp, fg.copy(alpha = 0.25f)),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, desc, Modifier.size(20.dp), tint = if (enabled) fg else fg.copy(alpha = 0.35f))
+        }
     }
 }
 
 @Composable
-private fun ColorDot(color: Color) {
-    Box(Modifier.size(14.dp).clip(CircleShape).background(color))
+private fun TopBar(
+    title: AnnotatedString,
+    subtitle: String,
+    onSettings: () -> Unit,
+    actions: @Composable () -> Unit = {},
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.75f))
+        }
+        actions()
+        IconBox(OkeyIcons.Settings, "Ayarlar", onClick = onSettings)
+    }
+}
+
+@Composable
+private fun ColorDot(color: Color, size: Dp = 14.dp) {
+    Box(Modifier.size(size).clip(CircleShape).background(color))
+}
+
+/** Oyuncu sırasını gösteren küçük okey taşı. */
+@Composable
+private fun TileBadge(i: Int) {
+    Box(
+        Modifier.size(width = 24.dp, height = 32.dp).clip(RoundedCornerShape(5.dp)).background(Palette.Tile),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("${i + 1}", color = Palette.TileInk[i], fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String, color: Color = MaterialTheme.colorScheme.onBackground) {
+    Text(text.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, color = color.copy(alpha = 0.75f))
 }
 
 @Composable
 private fun ModeCard(m: Mode, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Surface(
-        modifier = modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
+        modifier = modifier.tileShadow().clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
         color = Palette.Tile,
-        border = BorderStroke(if (selected) 3.dp else 1.dp, if (selected) Palette.Gold else Palette.Ink.copy(alpha = 0.2f)),
+        border = BorderStroke(3.dp, if (selected) Palette.Gold else Color.Transparent),
     ) {
-        Column(Modifier.padding(14.dp)) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
             Text(m.label, color = Palette.Ink, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             Text(
-                if (m == Mode.PAIRS) "2 takım (2×2)" else "4 oyuncu",
-                color = Palette.Ink.copy(alpha = 0.7f),
+                if (m == Mode.PAIRS) "2 takım, 2×2" else "4 oyuncu",
+                color = Palette.Ink.copy(alpha = 0.75f),
                 fontSize = 13.sp,
             )
         }
@@ -107,14 +168,19 @@ fun Setup(onStart: (Game) -> Unit, onSettings: () -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        TopBar("Okey 101 Skor", onSettings)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        val title = buildAnnotatedString {
+            append("Okey ")
+            withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) { append("101") }
+        }
+        TopBar(title, "Skor tabelası", onSettings)
+        Row(Modifier.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Mode.entries.forEach { m -> ModeCard(m, m == mode, Modifier.weight(1f)) { mode = m } }
         }
+        SectionLabel(if (mode == Mode.PAIRS) "Takımlar" else "Oyuncular")
         val hints = defaultNames(mode)
         hints.indices.forEach { i ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ColorDot(Palette.Players[i])
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TileBadge(i)
                 OutlinedTextField(
                     value = names[i],
                     onValueChange = { v -> names = names.toMutableList().also { l -> l[i] = v.take(20) } },
@@ -125,7 +191,7 @@ fun Setup(onStart: (Game) -> Unit, onSettings: () -> Unit) {
             }
             if (mode == Mode.PAIRS) {
                 Row(
-                    Modifier.padding(start = 24.dp),
+                    Modifier.padding(start = 36.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     for (j in 0 until 2) {
@@ -143,30 +209,48 @@ fun Setup(onStart: (Game) -> Unit, onSettings: () -> Unit) {
         }
         Button(
             onClick = { onStart(Game(mode, cleanNames(mode, names), players = cleanPlayers(mode, players))) },
-            modifier = Modifier.fillMaxWidth().height(52.dp),
+            modifier = Modifier.padding(top = 4.dp).fillMaxWidth().height(56.dp).tileShadow(buttonShadow(), 14.dp, 4.dp),
             shape = RoundedCornerShape(14.dp),
-        ) { Text("Başla", fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+        ) { Text("Oyunu başlat", fontSize = 19.sp, fontWeight = FontWeight.Bold) }
     }
 }
 
 @Composable
+private fun buttonShadow(): Color =
+    if (isDarkScheme()) Palette.GoldDeep else lerp(MaterialTheme.colorScheme.primary, Color.Black, 0.35f)
+
+@Composable
+private fun isDarkScheme(): Boolean = MaterialTheme.colorScheme.background.luminance() <= 0.5f
+
+/** Toplam puan taşı. Lider altın çerçeve ve taç alır. */
+@Composable
 private fun ScoreTile(name: String, players: String?, total: Int, color: Color, leader: Boolean, modifier: Modifier) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        color = Palette.Tile,
-        border = if (leader) BorderStroke(3.dp, Palette.Gold) else null,
-    ) {
-        Column {
-            Box(Modifier.fillMaxWidth().height(6.dp).background(color))
-            Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(name, color = Palette.Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Box(modifier.padding(top = 10.dp)) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().tileShadow(if (leader) Palette.GoldDeep else Palette.TileShadow, 10.dp),
+            shape = RoundedCornerShape(10.dp),
+            color = Palette.Tile,
+            border = if (leader) BorderStroke(3.dp, Palette.Gold) else null,
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(name, color = Palette.Ink.copy(alpha = 0.8f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (players != null) {
-                    Text(players, color = Palette.Ink.copy(alpha = 0.75f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(players, color = Palette.Ink.copy(alpha = 0.75f), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Text(total.toString(), color = Palette.Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                Text(if (leader) "👑" else " ", fontSize = 12.sp)
+                Text(total.toString(), color = color, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                ColorDot(color, 8.dp)
             }
+        }
+        if (leader) {
+            Box(
+                Modifier.align(Alignment.TopCenter).offset(y = (-10).dp).size(width = 28.dp, height = 18.dp)
+                    .clip(RoundedCornerShape(6.dp)).background(Palette.Gold),
+                contentAlignment = Alignment.Center,
+            ) { Icon(OkeyIcons.Crown, "Önde", Modifier.size(width = 16.dp, height = 12.dp), tint = Palette.Ink) }
         }
     }
 }
@@ -175,6 +259,7 @@ private fun ScoreTile(name: String, players: String?, total: Int, color: Color, 
 private fun scoreColor(v: Int): Color {
     val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
     return when {
+        v <= Pts.OKEY_FINISH -> if (light) Palette.Okey else Palette.OkeyOnDark
         v < 0 -> if (light) Palette.GoodOnLight else Palette.Good
         v >= Pts.PENALTY -> if (light) Palette.BadOnLight else Palette.Bad
         else -> MaterialTheme.colorScheme.onBackground
@@ -212,18 +297,33 @@ fun Board(game: Game, onChange: (Game) -> Unit, onNew: () -> Unit, onSettings: (
     val muted = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
 
     Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TopBar("Okey 101 · ${game.mode.label}", onSettings)
-        Row(Modifier.fillMaxWidth()) {
+        val share = {
+            val send = Intent(Intent.ACTION_SEND)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, shareText(game))
+            context.startActivity(Intent.createChooser(send, "Paylaş"))
+        }
+        TopBar(
+            AnnotatedString("Okey 101 · ${game.mode.label}"),
+            if (game.rounds.isEmpty()) "Henüz el yok" else "${game.rounds.size} el oynandı",
+            onSettings,
+        ) { IconBox(OkeyIcons.Share, "Paylaş", enabled = game.rounds.isNotEmpty(), onClick = share) }
+        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
             Spacer(Modifier.width(LabelW))
             game.names.forEachIndexed { i, name ->
-                ScoreTile(name, game.playersOf(i), totals[i], Palette.Players[i], i in leaders, Modifier.weight(1f).padding(horizontal = 3.dp))
+                ScoreTile(name, game.playersOf(i), totals[i], Palette.TileInk[i], i in leaders, Modifier.weight(1f).padding(horizontal = 3.dp))
             }
             Spacer(Modifier.width(DelW))
         }
-        LazyColumn(Modifier.weight(1f), state = listState, contentPadding = PaddingValues(vertical = 4.dp)) {
+        val listBg = if (isDarkScheme()) Color.Black.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+        LazyColumn(
+            Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(listBg),
+            state = listState,
+            contentPadding = PaddingValues(vertical = 4.dp),
+        ) {
             itemsIndexed(game.rounds) { idx, r ->
-                val bg = if (idx % 2 == 0) MaterialTheme.colorScheme.surface.copy(alpha = 0.5f) else Color.Transparent
-                Row(Modifier.fillMaxWidth().background(bg), verticalAlignment = Alignment.CenterVertically) {
+                val bg = if (idx % 2 == 1) MaterialTheme.colorScheme.onBackground.copy(alpha = 0.05f) else Color.Transparent
+                Row(Modifier.fillMaxWidth().height(36.dp).background(bg), verticalAlignment = Alignment.CenterVertically) {
                     Text("${idx + 1}", Modifier.width(LabelW), textAlign = TextAlign.Center, color = muted, fontSize = 12.sp)
                     r.scores.forEach {
                         Text(
@@ -243,14 +343,22 @@ fun Board(game: Game, onChange: (Game) -> Unit, onNew: () -> Unit, onSettings: (
                 }
             }
         }
-        Surface(Modifier.fillMaxWidth().weight(1.4f, fill = false), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("El ${game.rounds.size + 1}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+        Surface(
+            Modifier.fillMaxWidth().weight(1.4f, fill = false),
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)),
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("El ${game.rounds.size + 1}", Modifier.weight(1f), fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Text("Boş alan 0 sayılır", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f))
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (i in 0 until n) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                ColorDot(Palette.Players[i])
+                                ColorDot(Palette.Players[i], 8.dp)
                                 Text(game.names[i], fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
                             }
                             OutlinedTextField(
@@ -259,7 +367,13 @@ fun Board(game: Game, onChange: (Game) -> Unit, onNew: () -> Unit, onSettings: (
                                 isError = parsed[i] == null,
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
-                                textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Center),
+                                shape = RoundedCornerShape(10.dp),
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                    textAlign = TextAlign.Center,
+                                    fontWeight = FontWeight.Bold,
+                                    color = parsed[i]?.takeIf { fields[i].isNotBlank() }?.let { scoreColor(it) }
+                                        ?: MaterialTheme.colorScheme.onSurface,
+                                ),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                             )
                             QuickChip("+101", Palette.Plus) { setField(i, Pts.PENALTY.toString()) }
@@ -268,41 +382,28 @@ fun Board(game: Game, onChange: (Game) -> Unit, onNew: () -> Unit, onSettings: (
                         }
                     }
                 }
-                Text(
-                    "+101 ceza · −101 bitiş · −202 okeyle bitiş",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
-                        modifier = Modifier.weight(1.2f),
+                        modifier = Modifier.weight(2f).height(50.dp).tileShadow(buttonShadow(), 12.dp, 3.dp),
+                        shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(horizontal = 4.dp),
                         enabled = valid,
                         onClick = { onChange(game.addRound(Round(parsed.map { it ?: 0 }))) },
-                    ) { Text("Eli ekle", fontWeight = FontWeight.Bold) }
+                    ) { Text("Eli ekle", fontWeight = FontWeight.Bold, fontSize = 17.sp) }
                     OutlinedButton(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).height(50.dp),
+                        shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(horizontal = 4.dp),
                         enabled = game.rounds.isNotEmpty(),
                         onClick = { onChange(game.undo()) },
                     ) { Text("Geri al") }
                     OutlinedButton(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).height(50.dp),
+                        shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(horizontal = 4.dp),
                         enabled = game.rounds.isNotEmpty(),
                         onClick = { showFinish = true },
                     ) { Text("Bitir") }
-                    OutlinedButton(
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(horizontal = 4.dp),
-                        enabled = game.rounds.isNotEmpty(),
-                        onClick = {
-                            val send = Intent(Intent.ACTION_SEND)
-                                .setType("text/plain")
-                                .putExtra(Intent.EXTRA_TEXT, shareText(game))
-                            context.startActivity(Intent.createChooser(send, "Paylaş"))
-                        },
-                    ) { Text("Paylaş") }
                 }
             }
         }
@@ -365,15 +466,22 @@ fun SettingsScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("← Geri", color = fg) }
-            Text("Ayarlar", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = fg)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            IconBox(OkeyIcons.Back, "Geri", onClick = onBack)
+            Text("Ayarlar", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = fg)
         }
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Sürüm", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
-                Text(BuildConfig.VERSION_NAME, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+        Surface(
+            Modifier.fillMaxWidth().padding(bottom = 4.dp).tileShadow(radius = 16.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = Palette.Tile,
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionLabel("Sürüm", Palette.Ink)
+                Text(BuildConfig.VERSION_NAME, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Palette.Ink)
                 Button(
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Palette.Felt, contentColor = Palette.Tile),
                     enabled = !busy,
                     onClick = {
                         scope.launch {
@@ -391,12 +499,12 @@ fun SettingsScreen(
                         }
                     },
                 ) { Text("Güncellemeyi şimdi kontrol et") }
-                status?.let { Text(it, color = MaterialTheme.colorScheme.onSurface) }
+                status?.let { Text(it, color = Palette.Ink) }
             }
         }
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Tema", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+                SectionLabel("Tema", MaterialTheme.colorScheme.onSurface)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ThemeMode.entries.forEach { m ->
                         if (m == mode) {
@@ -407,7 +515,10 @@ fun SettingsScreen(
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Ekranı açık tut", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
+                    Column(Modifier.weight(1f)) {
+                        Text("Ekranı açık tut", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                        Text("Oyun sırasında ekran kararmaz", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f))
+                    }
                     Switch(checked = keepOn, onCheckedChange = onKeepOn)
                 }
             }

@@ -10,7 +10,10 @@ import androidx.compose.ui.graphics.Color
 object Palette {
     val Felt = Color(0xFF0E3B2C)
     val FeltLight = Color(0xFF17503E)
+    val FeltDark = Color(0xFF0B3125)
     val Tile = Color(0xFFF6EBD0)
+    val TileShadow = Color(0xFFC9B88F)
+    val GoldDeep = Color(0xFFA9832A)
     val Ink = Color(0xFF2B2B2B)
     val Gold = Color(0xFFE2B33C)
     val Plus = Color(0xFFC62828)
@@ -21,6 +24,10 @@ object Palette {
     val GoodOnLight = Color(0xFF1B7A2E)
     val BadOnLight = Color(0xFFB71C1C)
     val Players = listOf(Color(0xFFD84A3A), Color(0xFF2F6FDB), Color(0xFFF2B01E), Color(0xFF90A4AE))
+
+    /** Taş üzerindeki rakam renkleri (okey taşı: kırmızı, mavi, sarı, siyah). */
+    val TileInk = listOf(Color(0xFFD84A3A), Color(0xFF2F6FDB), Color(0xFFB07800), Color(0xFF2B2B2B))
+    val OkeyOnDark = Color(0xFFE9C46A)
 }
 
 enum class ThemeMode(val label: String) {

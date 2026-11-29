@@ -7,6 +7,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
@@ -20,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalView
 
 private const val PREFS = "okey"
@@ -73,7 +75,12 @@ class MainActivity : ComponentActivity() {
                         game = g
                         save(ctx, g)
                     }
-                    Column(Modifier.systemBarsPadding().imePadding()) {
+                    val felt = if (dark) {
+                        Modifier.background(Brush.verticalGradient(listOf(Palette.FeltLight, Palette.Felt, Palette.FeltDark)))
+                    } else {
+                        Modifier
+                    }
+                    Column(Modifier.fillMaxSize().then(felt).systemBarsPadding().imePadding()) {
                         UpdateHost()
                         val g = game
                         if (showSettings) {
