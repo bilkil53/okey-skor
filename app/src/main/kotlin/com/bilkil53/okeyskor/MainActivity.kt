@@ -181,20 +181,28 @@ private fun Board(game: Game, onChange: (Game) -> Unit, onNew: () -> Unit) {
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Button(
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 4.dp),
                         enabled = valid,
                         onClick = { onChange(game.addRound(Round(parsed.map { it ?: 0 }))) },
                     ) { Text("Eli ekle") }
                     OutlinedButton(
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 4.dp),
                         enabled = game.rounds.isNotEmpty(),
                         onClick = { onChange(game.undo()) },
                     ) { Text("Geri al") }
                     OutlinedButton(
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 4.dp),
                         enabled = game.rounds.isNotEmpty(),
                         onClick = { showFinish = true },
                     ) { Text("Bitir") }
                     OutlinedButton(
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 4.dp),
                         enabled = game.rounds.isNotEmpty(),
                         onClick = {
                             val send = Intent(Intent.ACTION_SEND)
