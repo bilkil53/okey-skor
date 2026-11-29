@@ -163,6 +163,7 @@ private fun ModeCard(m: Mode, selected: Boolean, modifier: Modifier, onClick: ()
 fun Setup(onStart: (Game) -> Unit, onSettings: () -> Unit) {
     var mode by rememberSaveable { mutableStateOf(Mode.INDIVIDUAL) }
     var names by rememberSaveable { mutableStateOf(List(4) { "" }) }
+    var players by rememberSaveable { mutableStateOf(List(4) { "" }) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -188,9 +189,26 @@ fun Setup(onStart: (Game) -> Unit, onSettings: () -> Unit) {
                     modifier = Modifier.weight(1f),
                 )
             }
+            if (mode == Mode.PAIRS) {
+                Row(
+                    Modifier.padding(start = 36.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    for (j in 0 until 2) {
+                        val k = i * 2 + j
+                        OutlinedTextField(
+                            value = players[k],
+                            onValueChange = { v -> players = players.toMutableList().also { l -> l[k] = v.take(20) } },
+                            label = { Text("Oyuncu ${k + 1}") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
         }
         Button(
-            onClick = { onStart(Game(mode, cleanNames(mode, names))) },
+            onClick = { onStart(Game(mode, cleanNames(mode, names), players = cleanPlayers(mode, players))) },
             modifier = Modifier.padding(top = 4.dp).fillMaxWidth().height(56.dp).tileShadow(buttonShadow(), 14.dp, 4.dp),
             shape = RoundedCornerShape(14.dp),
         ) { Text("Oyunu başlat", fontSize = 19.sp, fontWeight = FontWeight.Bold) }
@@ -206,7 +224,7 @@ private fun isDarkScheme(): Boolean = MaterialTheme.colorScheme.background.lumin
 
 /** Toplam puan taşı. Lider altın çerçeve ve taç alır. */
 @Composable
-private fun ScoreTile(name: String, total: Int, color: Color, leader: Boolean, modifier: Modifier) {
+private fun ScoreTile(name: String, players: String?, total: Int, color: Color, leader: Boolean, modifier: Modifier) {
     Box(modifier.padding(top = 10.dp)) {
         Surface(
             modifier = Modifier.fillMaxWidth().tileShadow(if (leader) Palette.GoldDeep else Palette.TileShadow, 10.dp),
@@ -220,6 +238,9 @@ private fun ScoreTile(name: String, total: Int, color: Color, leader: Boolean, m
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(name, color = Palette.Ink.copy(alpha = 0.8f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (players != null) {
+                    Text(players, color = Palette.Ink.copy(alpha = 0.75f), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 Text(total.toString(), color = color, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                 ColorDot(color, 8.dp)
             }
@@ -290,7 +311,7 @@ fun Board(game: Game, onChange: (Game) -> Unit, onNew: () -> Unit, onSettings: (
         Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
             Spacer(Modifier.width(LabelW))
             game.names.forEachIndexed { i, name ->
-                ScoreTile(name, totals[i], Palette.TileInk[i], i in leaders, Modifier.weight(1f).padding(horizontal = 3.dp))
+                ScoreTile(name, game.playersOf(i), totals[i], Palette.TileInk[i], i in leaders, Modifier.weight(1f).padding(horizontal = 3.dp))
             }
             Spacer(Modifier.width(DelW))
         }
@@ -402,7 +423,14 @@ fun Board(game: Game, onChange: (Game) -> Unit, onNew: () -> Unit, onSettings: (
         AlertDialog(
             onDismissRequest = { showFinish = false },
             title = { Text("Kazanan: " + leaders.joinToString(", ") { game.names[it] }) },
-            text = { Column { game.names.forEachIndexed { i, name -> Text("$name: ${totals[i]}") } } },
+            text = {
+                Column {
+                    game.names.forEachIndexed { i, name ->
+                        val p = game.playersOf(i)?.let { " ($it)" }.orEmpty()
+                        Text("$name$p: ${totals[i]}")
+                    }
+                }
+            },
             confirmButton = {
                 TextButton(onClick = { showFinish = false; confirmNew = true }) { Text("Yeni oyun") }
             },
