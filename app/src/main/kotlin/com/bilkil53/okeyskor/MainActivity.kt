@@ -45,6 +45,7 @@ private fun loadTheme(c: Context): ThemeMode =
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setContent {
             val ctx = applicationContext
             var themeMode by remember { mutableStateOf(loadTheme(ctx)) }

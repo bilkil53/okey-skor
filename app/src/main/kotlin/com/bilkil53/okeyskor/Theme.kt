@@ -15,10 +15,12 @@ object Palette {
     val Gold = Color(0xFFE2B33C)
     val Plus = Color(0xFFC62828)
     val Minus = Color(0xFF2E7D32)
-    val Okey = Color(0xFFB8860B)
+    val Okey = Color(0xFF8A6508)
     val Good = Color(0xFF4CAF50)
     val Bad = Color(0xFFEF5350)
-    val Players = listOf(Color(0xFFD84A3A), Color(0xFF2F6FDB), Color(0xFFF2B01E), Color(0xFF37474F))
+    val GoodOnLight = Color(0xFF1B7A2E)
+    val BadOnLight = Color(0xFFB71C1C)
+    val Players = listOf(Color(0xFFD84A3A), Color(0xFF2F6FDB), Color(0xFFF2B01E), Color(0xFF90A4AE))
 }
 
 enum class ThemeMode(val label: String) {
@@ -44,6 +46,7 @@ fun OkeyTheme(mode: ThemeMode, content: @Composable () -> Unit) {
             onBackground = Color(0xFFF6EBD0),
             surface = Palette.FeltLight,
             onSurface = Color(0xFFF6EBD0),
+            surfaceContainerHigh = Palette.FeltLight,
         )
     } else {
         lightColorScheme(
@@ -53,6 +56,7 @@ fun OkeyTheme(mode: ThemeMode, content: @Composable () -> Unit) {
             onBackground = Palette.Ink,
             surface = Color(0xFFFFFAEE),
             onSurface = Palette.Ink,
+            surfaceContainerHigh = Color(0xFFFFFAEE),
         )
     }
     MaterialTheme(colorScheme = scheme, content = content)

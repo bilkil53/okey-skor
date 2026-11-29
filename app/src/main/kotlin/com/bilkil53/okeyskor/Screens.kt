@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -150,10 +151,13 @@ private fun ScoreTile(name: String, total: Int, color: Color, leader: Boolean, m
 }
 
 @Composable
-private fun scoreColor(v: Int): Color = when {
-    v < 0 -> Palette.Good
-    v >= Pts.PENALTY -> Palette.Bad
-    else -> MaterialTheme.colorScheme.onBackground
+private fun scoreColor(v: Int): Color {
+    val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    return when {
+        v < 0 -> if (light) Palette.GoodOnLight else Palette.Good
+        v >= Pts.PENALTY -> if (light) Palette.BadOnLight else Palette.Bad
+        else -> MaterialTheme.colorScheme.onBackground
+    }
 }
 
 @Composable
@@ -177,9 +181,9 @@ fun Board(game: Game, onChange: (Game) -> Unit, onNew: () -> Unit, onSettings: (
     LaunchedEffect(game.rounds.size) {
         if (game.rounds.isNotEmpty()) listState.animateScrollToItem(game.rounds.size - 1)
     }
-    var showFinish by remember { mutableStateOf(false) }
-    var confirmNew by remember { mutableStateOf(false) }
-    var deleteIndex by remember { mutableStateOf<Int?>(null) }
+    var showFinish by rememberSaveable { mutableStateOf(false) }
+    var confirmNew by rememberSaveable { mutableStateOf(false) }
+    var deleteIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     val parsed = fields.map { parseScore(it) }
     val valid = parsed.all { it != null }
     val totals = game.totals()
@@ -218,8 +222,8 @@ fun Board(game: Game, onChange: (Game) -> Unit, onNew: () -> Unit, onSettings: (
                 }
             }
         }
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Surface(Modifier.fillMaxWidth().weight(1.4f, fill = false), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("El ${game.rounds.size + 1}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (i in 0 until n) {
@@ -230,12 +234,12 @@ fun Board(game: Game, onChange: (Game) -> Unit, onNew: () -> Unit, onSettings: (
                             }
                             OutlinedTextField(
                                 value = fields[i],
-                                onValueChange = { v -> setField(i, v.take(6)) },
+                                onValueChange = { v -> setField(i, v.filter { c -> c.isDigit() || c == '-' }.take(5)) },
                                 isError = parsed[i] == null,
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                                 textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Center),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                             )
                             QuickChip("+101", Palette.Plus) { setField(i, Pts.PENALTY.toString()) }
                             QuickChip("−101", Palette.Minus) { setField(i, Pts.FINISH.toString()) }
@@ -353,7 +357,7 @@ fun SettingsScreen(
                                     status = "Yeni sürüm: ${r.release.version}"
                                 }
                                 CheckResult.UpToDate -> status = "Uygulama güncel."
-                                CheckResult.Failed -> status = "Kontrol edilemedi. İnternet bağlantını kontrol et."
+                                CheckResult.Failed -> status = "Kontrol edilemedi. Bağlantıyı kontrol edip tekrar dene."
                             }
                             busy = false
                         }
