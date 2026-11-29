@@ -12,7 +12,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
@@ -65,7 +72,7 @@ class MainActivity : ComponentActivity() {
                         game = g
                         save(applicationContext, g)
                     }
-                    Column(Modifier.systemBarsPadding()) {
+                    Column(Modifier.systemBarsPadding().imePadding()) {
                         val g = game
                         if (g == null) Setup(onStart = { update(it) })
                         else Board(g, onChange = { update(it) }, onNew = { update(null) })
@@ -78,8 +85,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun Setup(onStart: (Game) -> Unit) {
-    var mode by remember { mutableStateOf(Mode.INDIVIDUAL) }
-    val names = remember { mutableStateListOf("", "", "", "") }
+    var mode by rememberSaveable { mutableStateOf(Mode.INDIVIDUAL) }
+    var names by rememberSaveable { mutableStateOf(List(4) { "" }) }
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Okey 101 Skor", style = MaterialTheme.typography.headlineMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -92,14 +99,14 @@ private fun Setup(onStart: (Game) -> Unit) {
         hints.indices.forEach { i ->
             OutlinedTextField(
                 value = names[i],
-                onValueChange = { names[i] = it.take(20) },
+                onValueChange = { v -> names = names.toMutableList().also { l -> l[i] = v.take(20) } },
                 label = { Text(hints[i]) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
         Button(
-            onClick = { onStart(Game(mode, cleanNames(mode, names.toList()))) },
+            onClick = { onStart(Game(mode, cleanNames(mode, names))) },
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Başla") }
     }
@@ -108,7 +115,12 @@ private fun Setup(onStart: (Game) -> Unit) {
 @Composable
 private fun Board(game: Game, onChange: (Game) -> Unit, onNew: () -> Unit) {
     val n = game.names.size
-    val fields = remember(game.rounds.size, n) { mutableStateListOf(*Array(n) { "" }) }
+    var fields by rememberSaveable(game.rounds.size, n) { mutableStateOf(List(n) { "" }) }
+    val setField = { i: Int, v: String -> fields = fields.toMutableList().also { l -> l[i] = v } }
+    val listState = rememberLazyListState()
+    LaunchedEffect(game.rounds.size) {
+        if (game.rounds.isNotEmpty()) listState.animateScrollToItem(game.rounds.size - 1)
+    }
     var showFinish by remember { mutableStateOf(false) }
     var confirmNew by remember { mutableStateOf(false) }
     var deleteIndex by remember { mutableStateOf<Int?>(null) }
@@ -121,7 +133,7 @@ private fun Board(game: Game, onChange: (Game) -> Unit, onNew: () -> Unit) {
         Row(Modifier.fillMaxWidth()) {
             game.names.forEachIndexed { i, name ->
                 Column(Modifier.weight(1f)) {
-                    Text(name, maxLines = 1, fontWeight = FontWeight.Bold)
+                    Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
                     Text(
                         totals[i].toString(),
                         style = MaterialTheme.typography.headlineSmall,
@@ -130,13 +142,18 @@ private fun Board(game: Game, onChange: (Game) -> Unit, onNew: () -> Unit) {
                     )
                 }
             }
+            Spacer(Modifier.width(48.dp))
         }
         HorizontalDivider()
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 4.dp)) {
+        LazyColumn(Modifier.weight(1f), state = listState, contentPadding = PaddingValues(vertical = 4.dp)) {
             itemsIndexed(game.rounds) { idx, r ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     r.scores.forEach { Text(it.toString(), Modifier.weight(1f)) }
-                    TextButton(onClick = { deleteIndex = idx }) { Text("Sil") }
+                    TextButton(
+                        onClick = { deleteIndex = idx },
+                        modifier = Modifier.width(48.dp),
+                        contentPadding = PaddingValues(0.dp),
+                    ) { Text("✕") }
                 }
             }
         }
@@ -149,15 +166,16 @@ private fun Board(game: Game, onChange: (Game) -> Unit, onNew: () -> Unit) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             OutlinedTextField(
                                 value = fields[i],
-                                onValueChange = { fields[i] = it.take(6) },
+                                onValueChange = { v -> setField(i, v.take(6)) },
+                                textStyle = MaterialTheme.typography.bodyMedium,
                                 isError = parsed[i] == null,
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             )
-                            QuickButton("+101") { fields[i] = Pts.PENALTY.toString() }
-                            QuickButton("−101") { fields[i] = Pts.FINISH.toString() }
-                            QuickButton("−202") { fields[i] = Pts.OKEY_FINISH.toString() }
+                            QuickButton("+101") { setField(i, Pts.PENALTY.toString()) }
+                            QuickButton("−101") { setField(i, Pts.FINISH.toString()) }
+                            QuickButton("−202") { setField(i, Pts.OKEY_FINISH.toString()) }
                         }
                     }
                 }

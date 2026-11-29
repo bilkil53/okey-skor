@@ -12,8 +12,8 @@ android {
         applicationId = "com.bilkil53.okeyskor"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionName = System.getenv("VERSION_NAME") ?: "dev"
     }
 
     // İmza bilgisi sadece ortam değişkeninden gelir, repoda anahtar/parola yok.
@@ -26,6 +26,13 @@ android {
                 keyAlias = System.getenv("KEY_ALIAS")
                 keyPassword = System.getenv("KEY_PASSWORD")
             }
+        }
+    }
+
+    // Anahtar yoksa imzasız release APK üretilmesin.
+    gradle.taskGraph.whenReady {
+        if (hasTask(":app:assembleRelease") && ksPath == null) {
+            throw GradleException("KEYSTORE_PATH yok: imzasız release APK üretilmez")
         }
     }
 
