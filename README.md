@@ -22,3 +22,5 @@ Yayın yalnızca `v` ile başlayan bir etiket itilince açılır. Etiket `vX.Y.Z
 ```
 git tag v1.4.0 && git push origin v1.4.0
 ```
+
+Etiket itmeden de yayınlanabilir: Actions → build → **Run workflow** (dal `main`), sürüme `1.4.0` gibi bir numara yaz. İş akışı derler, test eder, `v1.4.0` etiketini ve Release'i açar.
