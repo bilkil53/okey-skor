@@ -54,7 +54,10 @@ android {
         jvmTarget = "17"
         allWarningsAsErrors = true
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 
     sourceSets {
         getByName("main").java.srcDir("src/main/kotlin")

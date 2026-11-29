@@ -47,6 +47,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 
 private const val PREFS = "okey"
 private const val KEY = "game"
@@ -74,6 +77,7 @@ class MainActivity : ComponentActivity() {
                         save(applicationContext, g)
                     }
                     Column(Modifier.systemBarsPadding().imePadding()) {
+                        UpdateHost()
                         val g = game
                         if (g == null) Setup(onStart = { update(it) })
                         else Board(g, onChange = { update(it) }, onNew = { update(null) })
@@ -258,4 +262,35 @@ private fun QuickButton(label: String, onClick: () -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp),
     ) { Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1) }
+}
+
+@Composable
+private fun UpdateHost() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var found by remember { mutableStateOf<Release?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { found = Updater.checkIfDue(ctx) }
+    found?.let { r ->
+        AlertDialog(
+            onDismissRequest = { if (!busy) found = null },
+            title = { Text("Yeni sürüm: ${r.version}") },
+            text = { Text(msg ?: if (busy) "İndiriliyor..." else "Güncellemek ister misin?") },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            msg = Updater.downloadAndInstall(ctx, r)
+                            busy = false
+                            if (msg == null) found = null
+                        }
+                    },
+                ) { Text("Güncelle") }
+            },
+            dismissButton = { TextButton(enabled = !busy, onClick = { found = null }) { Text("Sonra") } },
+        )
+    }
 }
