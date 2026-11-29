@@ -12,6 +12,12 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
+sealed interface CheckResult {
+    data object UpToDate : CheckResult
+    data object Failed : CheckResult
+    data class Found(val release: Release) : CheckResult
+}
+
 object Updater {
     private const val PREFS = "okey"
     private const val LAST = "lastCheck"
@@ -33,6 +39,18 @@ object Updater {
         if (body == null) return@withContext null
         val r = parseRelease(body) ?: return@withContext null
         if (isNewer(BuildConfig.VERSION_NAME, r.version)) r else null
+    }
+
+    /** Ayarlardaki düğme: günlük sınır olmadan hemen kontrol eder. */
+    suspend fun checkNow(ctx: Context): CheckResult = withContext(Dispatchers.IO) {
+        try {
+            val r = httpGet(UpdateRules.API)?.let { parseRelease(it) } ?: return@withContext CheckResult.Failed
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putLong(LAST, System.currentTimeMillis()).apply()
+            if (isNewer(BuildConfig.VERSION_NAME, r.version)) CheckResult.Found(r) else CheckResult.UpToDate
+        } catch (e: Exception) {
+            CheckResult.Failed
+        }
     }
 
     /** Başarıda null, hatada kullanıcıya gösterilecek mesaj döner. */

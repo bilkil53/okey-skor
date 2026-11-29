@@ -1,0 +1,59 @@
+package com.bilkil53.okeyskor
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+
+object Palette {
+    val Felt = Color(0xFF0E3B2C)
+    val FeltLight = Color(0xFF17503E)
+    val Tile = Color(0xFFF6EBD0)
+    val Ink = Color(0xFF2B2B2B)
+    val Gold = Color(0xFFE2B33C)
+    val Plus = Color(0xFFC62828)
+    val Minus = Color(0xFF2E7D32)
+    val Okey = Color(0xFFB8860B)
+    val Good = Color(0xFF4CAF50)
+    val Bad = Color(0xFFEF5350)
+    val Players = listOf(Color(0xFFD84A3A), Color(0xFF2F6FDB), Color(0xFFF2B01E), Color(0xFF37474F))
+}
+
+enum class ThemeMode(val label: String) {
+    TABLE("Yeşil masa"),
+    LIGHT("Açık"),
+    SYSTEM("Sistem"),
+}
+
+@Composable
+fun isDarkTheme(mode: ThemeMode): Boolean = when (mode) {
+    ThemeMode.TABLE -> true
+    ThemeMode.LIGHT -> false
+    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+}
+
+@Composable
+fun OkeyTheme(mode: ThemeMode, content: @Composable () -> Unit) {
+    val scheme = if (isDarkTheme(mode)) {
+        darkColorScheme(
+            primary = Palette.Gold,
+            onPrimary = Palette.Ink,
+            background = Palette.Felt,
+            onBackground = Color(0xFFF6EBD0),
+            surface = Palette.FeltLight,
+            onSurface = Color(0xFFF6EBD0),
+        )
+    } else {
+        lightColorScheme(
+            primary = Color(0xFF1B5E20),
+            onPrimary = Color.White,
+            background = Color(0xFFEFE6D2),
+            onBackground = Palette.Ink,
+            surface = Color(0xFFFFFAEE),
+            onSurface = Palette.Ink,
+        )
+    }
+    MaterialTheme(colorScheme = scheme, content = content)
+}

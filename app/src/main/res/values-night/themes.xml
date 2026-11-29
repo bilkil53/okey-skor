@@ -1,3 +1,5 @@
 <resources>
-    <style name="Theme.OkeySkor" parent="android:Theme.Material.NoActionBar" />
+    <style name="Theme.OkeySkor" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/felt</item>
+    </style>
 </resources>
