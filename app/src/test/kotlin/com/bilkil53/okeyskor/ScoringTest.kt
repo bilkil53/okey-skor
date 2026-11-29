@@ -83,4 +83,13 @@ class ScoringTest {
             .addRound(Round(listOf(-101, 60)))
         assertEquals("Okey 101 (Eşli) - 1 el\nBiz (Ali & Veli): -101\nOnlar (Can & Deniz): 60\nÖnde: Biz", shareText(g))
     }
+
+    @Test fun stepScoreAddsAndClamps() {
+        assertEquals("50", stepScore("", 50))
+        assertEquals("-50", stepScore("", -50))
+        assertEquals("150", stepScore("100", 50))
+        assertEquals("0", stepScore("50", -50))
+        assertEquals("50", stepScore("abc", 50))
+        assertEquals("9999", stepScore("9990", 50))
+    }
 }

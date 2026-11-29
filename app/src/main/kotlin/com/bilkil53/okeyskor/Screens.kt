@@ -279,6 +279,16 @@ private fun QuickChip(label: String, color: Color, onClick: () -> Unit) {
 }
 
 @Composable
+private fun StepChip(label: String, modifier: Modifier, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.height(30.dp),
+        contentPadding = PaddingValues(0.dp),
+        shape = RoundedCornerShape(10.dp),
+    ) { Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+}
+
+@Composable
 fun Board(game: Game, onChange: (Game) -> Unit, onFinish: () -> Unit, onSettings: () -> Unit, onHistory: () -> Unit) {
     val n = game.names.size
     val context = LocalContext.current
@@ -288,8 +298,6 @@ fun Board(game: Game, onChange: (Game) -> Unit, onFinish: () -> Unit, onSettings
     LaunchedEffect(game.rounds.size) {
         if (game.rounds.isNotEmpty()) listState.animateScrollToItem(game.rounds.size - 1)
     }
-    var showFinish by rememberSaveable { mutableStateOf(false) }
-    var confirmNew by rememberSaveable { mutableStateOf(false) }
     var deleteIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     val parsed = fields.map { parseScore(it) }
     val valid = parsed.all { it != null }
@@ -380,13 +388,17 @@ fun Board(game: Game, onChange: (Game) -> Unit, onFinish: () -> Unit, onSettings
                                 ),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                             )
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                StepChip("−50", Modifier.weight(1f)) { setField(i, stepScore(fields[i], -50)) }
+                                StepChip("+50", Modifier.weight(1f)) { setField(i, stepScore(fields[i], 50)) }
+                            }
                             QuickChip("+101", Palette.Plus) { setField(i, Pts.PENALTY.toString()) }
                             QuickChip("−101", Palette.Minus) { setField(i, Pts.FINISH.toString()) }
                             QuickChip("−202", Palette.Okey) { setField(i, Pts.OKEY_FINISH.toString()) }
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         modifier = Modifier.weight(2f).height(50.dp).tileShadow(buttonShadow(), 12.dp, 3.dp),
                         shape = RoundedCornerShape(12.dp),
@@ -401,13 +413,26 @@ fun Board(game: Game, onChange: (Game) -> Unit, onFinish: () -> Unit, onSettings
                         enabled = game.rounds.isNotEmpty(),
                         onClick = { onChange(game.undo()) },
                     ) { Text("Geri al") }
+                }
+                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         modifier = Modifier.weight(1f).height(50.dp),
                         shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(horizontal = 4.dp),
                         enabled = game.rounds.isNotEmpty(),
-                        onClick = { showFinish = true },
-                    ) { Text("Bitir") }
+                        onClick = share,
+                    ) {
+                        Icon(OkeyIcons.Share, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Paylaş")
+                    }
+                    Button(
+                        modifier = Modifier.weight(1f).height(50.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp),
+                        enabled = game.rounds.isNotEmpty(),
+                        onClick = onFinish,
+                    ) { Text("Kaydet", fontWeight = FontWeight.Bold) }
                 }
             }
         }
@@ -421,32 +446,6 @@ fun Board(game: Game, onChange: (Game) -> Unit, onFinish: () -> Unit, onSettings
                 TextButton(onClick = { onChange(game.removeRound(idx)); deleteIndex = null }) { Text("Sil") }
             },
             dismissButton = { TextButton(onClick = { deleteIndex = null }) { Text("Vazgeç") } },
-        )
-    }
-    if (showFinish) {
-        AlertDialog(
-            onDismissRequest = { showFinish = false },
-            title = { Text("Kazanan: " + leaders.joinToString(", ") { game.names[it] }) },
-            text = {
-                Column {
-                    game.names.forEachIndexed { i, name ->
-                        val p = game.playersOf(i)?.let { " ($it)" }.orEmpty()
-                        Text("$name$p: ${totals[i]}")
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showFinish = false; confirmNew = true }) { Text("Kaydet, yeni oyun") }
-            },
-            dismissButton = { TextButton(onClick = { showFinish = false }) { Text("Kapat") } },
-        )
-    }
-    if (confirmNew) {
-        AlertDialog(
-            onDismissRequest = { confirmNew = false },
-            title = { Text("Oyun geçmişe kaydedilip yeni oyun başlasın mı?") },
-            confirmButton = { TextButton(onClick = { confirmNew = false; onFinish() }) { Text("Evet") } },
-            dismissButton = { TextButton(onClick = { confirmNew = false }) { Text("Hayır") } },
         )
     }
 }
@@ -619,7 +618,7 @@ fun HistoryScreen(history: List<FinishedGame>, onDelete: (Long) -> Unit, onBack:
         if (history.isEmpty()) {
             item {
                 Text(
-                    "Henüz kayıtlı oyun yok. Bir oyunu \"Bitir\" ile bitirip kaydedince burada görünür.",
+                    "Henüz kayıtlı oyun yok. Bir oyunu \"Kaydet\" ile kaydedince burada görünür.",
                     color = fg,
                 )
             }
